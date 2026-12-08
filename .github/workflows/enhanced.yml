@@ -1,0 +1,610 @@
+name: Nuvio Dublagem beta5 - Enhanced 0.1
+on:
+  workflow_dispatch:
+    inputs:
+      aceitar_apk_publico:
+        description: 'Aceito que APK público contém a chave TMDB extraível (deixe desmarcado em repo privado)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Verificar privacidade do APK
+        if: ${{ github.event.repository.private == false && !inputs.aceitar_apk_publico }}
+        run: |
+          echo '::error::O APK incorpora a chave TMDB. Use um repositório privado ou autorize expressamente o artefato público no formulário.'
+          exit 1
+
+      - name: Integrar os commits exatos e aplicar resolucao revisada
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init
+          git config user.name 'Nuvio Dublagem integration'
+          git config user.email 'integration@example.invalid'
+          git config submodule.recurse false
+          git remote add dubbing https://github.com/SaladinoGW/NuvioTV-Dublagem.git
+          git remote add upstream https://github.com/NuvioMedia/NuvioTV.git
+          git fetch --no-tags --no-recurse-submodules dubbing c683a2b6a84bf4af0b4b9b08d9faf1d7c0d33447
+          git branch dubbing-base FETCH_HEAD
+          git fetch --no-tags --no-recurse-submodules upstream 9ba270d600e35585226d672770c7d03aba4baeee
+          git branch official-target FETCH_HEAD
+          git switch dubbing-base
+          test "$(git merge-base dubbing-base official-target)" = 9bf4ed1e34ca5912c4d09bf02aa125f7d5e467a9
+          git merge --no-commit --no-ff official-target || true
+          test -f .git/MERGE_HEAD
+          cat > "$RUNNER_TEMP/expected-conflicts.txt" <<'EOF'
+          app/build.gradle.kts
+          app/src/main/java/com/nuvio/tv/core/player/StreamAutoPlaySelector.kt
+          app/src/main/java/com/nuvio/tv/data/local/DeviceLocalPlayerPreferences.kt
+          app/src/main/java/com/nuvio/tv/data/mapper/StreamMapper.kt
+          app/src/main/java/com/nuvio/tv/data/remote/api/AddonApi.kt
+          app/src/main/java/com/nuvio/tv/data/remote/dto/StreamResponseDto.kt
+          app/src/main/java/com/nuvio/tv/domain/model/Stream.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/NuvioMpvSurfaceView.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerMediaSourceFactory.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeController.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeControllerAutomaticSubtitleSync.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeControllerMpv.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeControllerPlaybackEvents.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/StreamSourcesSidePanel.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/player/autosync/AutomaticSubtitleSync.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/stream/StreamScreen.kt
+          app/src/main/java/com/nuvio/tv/ui/screens/stream/StreamScreenViewModel.kt
+          app/src/main/res/values-pt-rBR/strings.xml
+          app/src/main/res/values/strings.xml
+          app/src/test/java/com/nuvio/tv/core/player/StreamAutoPlaySelectorTest.kt
+          EOF
+          git diff --name-only --diff-filter=U | LC_ALL=C sort > "$RUNNER_TEMP/actual-conflicts.txt"
+          diff -u "$RUNNER_TEMP/expected-conflicts.txt" "$RUNNER_TEMP/actual-conflicts.txt"
+          while IFS= read -r path; do git checkout --theirs -- "$path"; done < "$RUNNER_TEMP/expected-conflicts.txt"
+          cat > "$RUNNER_TEMP/resolution.b64" <<'EOF'
+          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
+          SxbI2MEKl60EUjMTz8W79f8B/c8DgswfAQA=
+          EOF
+          base64 --decode "$RUNNER_TEMP/resolution.b64" | gzip -dc > "$RUNNER_TEMP/resolution.patch"
+          git apply --check "$RUNNER_TEMP/resolution.patch"
+          git apply "$RUNNER_TEMP/resolution.patch"
+          while IFS= read -r path; do git add -- "$path"; done < "$RUNNER_TEMP/expected-conflicts.txt"
+          test -z "$(git ls-files -u)"
+          grep -F '1.2.0-beta.5-dubbing.exp1' app/build.gradle.kts
+          grep -F 'com.nuvio.private.dubbing.tv' app/build.gradle.kts
+          chmod +x gradlew
+          git status --short > "$RUNNER_TEMP/merged-status.txt"
+          # Only the original acoustic algorithm files must remain byte-identical.
+          for name in DubbingAudioSyncAnalyzer.android.kt DubbingAudioSyncDsp.kt; do
+            path=$(git ls-files "*${name}" | head -n1)
+            test -n "$path"
+            git diff --exit-code dubbing-base -- "$path"
+          done
+
+      - name: Corrigir compatibilidade MPV e Seekr
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          import re
+
+          root = Path('app/src/main/java/com/nuvio')
+          extractor = root / 'app/features/player/AndroidMpvDubbingFeatureExtractor.kt'
+          text = extractor.read_text()
+          def replace_once(text, old, new):
+              if text.count(old) != 1:
+                  raise RuntimeError(f'Expected exactly one occurrence: {old!r}')
+              return text.replace(old, new, 1)
+
+          # MPV 0.2.2 owns the native handle through its constructor and close().
+          text = replace_once(text, 'val mpv = MPV()', 'val mpv = MPV(applicationContext)')
+          text = replace_once(text, '            mpv.create(applicationContext)\n', '')
+          text = replace_once(text, '            mpv.init()\n', '')
+          text = replace_once(text, '            mpv.destroy()\n', '            mpv.close()\n            closed = true\n')
+          text = replace_once(text, '        var soughtMs = -1L\n', '        var soughtMs = -1L\n        var closed = false\n')
+          text = replace_once(text, '            if (mpv.isInitialized) {', '            if (!closed && mpv.isInitialized) {')
+          text = replace_once(text, 'runCatching { mpv.destroy() }', 'runCatching { mpv.close() }')
+          extractor.write_text(text)
+
+          # Upstream added hubReturnSection; the fork adds Seekr to the enum.
+          settings = root / 'tv/ui/screens/settings/SettingsScreen.kt'
+          text = settings.read_text()
+          pattern = r'(val hubEntryFocusRequester\s*=\s*when\s*\(hubReturnSection\)\s*\{)(.*?)(^\s*\})'
+          match = re.search(pattern, text, re.S | re.M)
+          if not match:
+              raise RuntimeError('Cannot locate hubReturnSection focus mapping')
+          if 'IntegrationSettingsSection.Seekr' not in match.group(2):
+              # Preserve the Seekr-specific requester already provided by the fork.
+              assert re.search(r'seekrFocusRequester\s*:\s*FocusRequester', text), 'Seekr focus requester missing'
+              body = match.group(2).rstrip() + '\n        IntegrationSettingsSection.Seekr -> seekrFocusRequester\n'
+              text = text[:match.start(2)] + body + text[match.start(3):]
+          settings.write_text(text)
+          print('MPV 0.2.2 and Seekr fixes applied.')
+          PYFIX
+          sed -i 's/1.2.0-beta.5-dubbing.exp1/1.2.0-beta.5-dubbing.exp2/g' app/build.gradle.kts
+          git diff --check
+          git status --short > "$RUNNER_TEMP/merged-status.txt"
+
+      - name: Aplicar sincronizacao adaptativa Enhanced 0.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/adaptive-sync.patch" <<'ADAPTIVEPATCH'
+          --- a/app/src/main/java/com/nuvio/app/features/player/DubbingAudioSyncAnalyzer.android.kt
+          +++ b/app/src/main/java/com/nuvio/app/features/player/DubbingAudioSyncAnalyzer.android.kt
+          @@ -150,7 +150,34 @@
+                       try {
+                           runCatching {
+                               Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+          -                    analyzeInternal(sourceA, sourceB, request, onProgress, cancellation)
+          +                    DubbingAdaptiveSync.analyze(
+          +                        request = request,
+          +                        durationMs = sourceA.expectedDurationMs,
+          +                        quickRadiusMs = QUICK_RADIUS_MS,
+          +                        checkCancellation = {
+          +                            coroutineContext.ensureActive()
+          +                            cancellation.throwIfCancelled()
+          +                        },
+          +                        attempt = { attemptRequest, index ->
+          +                            if (index == 0) {
+          +                                analyzeInternal(sourceA, sourceB, attemptRequest, onProgress, cancellation)
+          +                            } else {
+          +                                Log.i(TAG, "Sincronização adaptativa: tentativa ${index + 1}/3, âncora=${attemptRequest.anchorPositionMs}ms.")
+          +                                onProgress(DubbingSyncProgress(0f, "Tentativa adicional $index/2: outro trecho…"))
+          +                                try {
+          +                                    analyzeInternal(sourceA, sourceB, attemptRequest, { progress ->
+          +                                        onProgress(progress.copy(message = "Tentativa adicional $index/2: ${progress.message}"))
+          +                                    }, cancellation)
+          +                                } catch (error: Exception) {
+          +                                    if (error is java.util.concurrent.CancellationException) throw error
+          +                                    coroutineContext.ensureActive()
+          +                                    cancellation.throwIfCancelled()
+          +                                    Log.w(TAG, "Tentativa adicional indisponível: ${error.javaClass.simpleName}.")
+          +                                    DubbingSyncResult.NoMatch("Não foi possível ler o trecho adicional.", true)
+          +                                }
+          +                            }
+          +                        },
+          +                    )
+                           }.getOrElse { error ->
+                               coroutineContext.ensureActive()
+                               DubbingSyncResult.Failure(error.toUserMessage())
+          --- /dev/null
+          +++ b/app/src/main/java/com/nuvio/app/features/player/DubbingAdaptiveSync.kt
+          @@ -0,0 +1,73 @@
+          +package com.nuvio.app.features.player
+          +
+          +import kotlin.math.abs
+          +
+          +/** Bounded recovery for QUICK failures. The original analyzer is still the first attempt. */
+          +internal object DubbingAdaptiveSync {
+          +    private const val MIN_WINDOW_MS = 15_000L
+          +    private const val MAX_WINDOW_MS = 120_000L
+          +    private const val RETRY_WINDOW_MS = 30_000L
+          +    // Leave room for the original analyzer's optional 15s independent confirmation.
+          +    private const val GAP_MS = 19_000L
+          +    private const val AGREEMENT_MS = 120L
+          +
+          +    internal fun retryRequests(
+          +        request: DubbingSyncRequest,
+          +        durationMs: Long?,
+          +        quickRadiusMs: Long,
+          +    ): List<DubbingSyncRequest> {
+          +        if (request.mode != DubbingSyncMode.QUICK || durationMs == null || durationMs <= 0L) return emptyList()
+          +        // Match the original analyzer's start guard exactly, even near the start of B.
+          +        val earliestStart = (quickRadiusMs - request.currentOffsetMs).coerceAtLeast(0L)
+          +        val firstStart = maxOf(request.anchorPositionMs.coerceAtLeast(0L), earliestStart)
+          +        val firstWindow = request.windowDurationMs.coerceIn(MIN_WINDOW_MS, MAX_WINDOW_MS)
+          +        val firstEnd = firstStart + firstWindow
+          +        val window = firstWindow.coerceAtMost(RETRY_WINDOW_MS)
+          +        val forward = firstEnd + GAP_MS
+          +        val backward = firstStart - GAP_MS - window
+          +        return listOf(forward, backward, forward + window + GAP_MS, backward - window - GAP_MS)
+          +            .filter { it >= earliestStart && it <= durationMs - window }
+          +            .distinct()
+          +            .take(2)
+          +            .map { request.copy(anchorPositionMs = it, windowDurationMs = window) }
+          +    }
+          +
+          +    internal fun resolve(
+          +        initial: DubbingSyncResult.NoMatch,
+          +        matches: List<DubbingSyncResult.Match>,
+          +    ): DubbingSyncResult {
+          +        if (matches.isEmpty()) return initial
+          +        // Do not combine disagreeing offsets: different cuts or rate drift may be the cause.
+          +        if (matches.size >= 2 && matches.any { abs(it.offsetMs - matches.first().offsetMs) > AGREEMENT_MS }) {
+          +            return DubbingSyncResult.NoMatch(
+          +                "Os trechos adicionais discordam. Tente outra cena ou ajuste manualmente.",
+          +                initial.canTryExtended,
+          +            )
+          +        }
+          +        val best = matches.maxByOrNull { it.peakToSidelobeRatio } ?: return initial
+          +        val independentlyConfirmed = matches.size >= 2 && matches.all { it.confidence == DubbingSyncConfidence.HIGH }
+          +        // Never promote a single rescue result (even HIGH) to auto-apply.
+          +        return best.copy(confidence = if (independentlyConfirmed) DubbingSyncConfidence.HIGH else DubbingSyncConfidence.MEDIUM)
+          +    }
+          +
+          +    suspend fun analyze(
+          +        request: DubbingSyncRequest,
+          +        durationMs: Long?,
+          +        quickRadiusMs: Long,
+          +        checkCancellation: suspend () -> Unit,
+          +        attempt: suspend (DubbingSyncRequest, Int) -> DubbingSyncResult,
+          +    ): DubbingSyncResult {
+          +        checkCancellation()
+          +        val initial = attempt(request, 0)
+          +        checkCancellation()
+          +        if (initial !is DubbingSyncResult.NoMatch) return initial
+          +        val matches = mutableListOf<DubbingSyncResult.Match>()
+          +        retryRequests(request, durationMs, quickRadiusMs).forEachIndexed { index, retry ->
+          +            checkCancellation()
+          +            val result = attempt(retry, index + 1)
+          +            checkCancellation()
+          +            if (result is DubbingSyncResult.Match) matches += result
+          +        }
+          +        return resolve(initial, matches)
+          +    }
+          +}
+          ADAPTIVEPATCH
+          git apply --check "$RUNNER_TEMP/adaptive-sync.patch"
+          git apply "$RUNNER_TEMP/adaptive-sync.patch"
+          python3 - <<'PYVERSION'
+          from pathlib import Path
+          p = Path('app/build.gradle.kts')
+          s = p.read_text()
+          assert s.count('versionCode = 1085') == 1
+          assert s.count('1.2.0-beta.5-dubbing.exp2') == 1
+          p.write_text(s.replace('versionCode = 1085', 'versionCode = 1086').replace('1.2.0-beta.5-dubbing.exp2', '1.2.0-beta.5-dubbing.enhanced.1'))
+          PYVERSION
+          git diff --check
+          git diff --exit-code dubbing-base -- app/src/main/java/com/nuvio/app/features/player/DubbingAudioSyncDsp.kt
+          git status --short > "$RUNNER_TEMP/merged-status.txt"
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Instalar componentes Android
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;29.0.14206865' 'cmake;3.22.1'
+
+      - name: Configurar build experimental
+        env:
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
+          LOCAL_DEV_PROPERTIES_BASE64: ${{ secrets.LOCAL_DEV_PROPERTIES_BASE64 }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          set -eu
+          if [ -n "$LOCAL_PROPERTIES_BASE64" ]; then
+            printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
+          else
+            touch local.properties
+          fi
+          if [ -n "$LOCAL_DEV_PROPERTIES_BASE64" ]; then
+            printf '%s' "$LOCAL_DEV_PROPERTIES_BASE64" | base64 --decode > local.dev.properties
+          else
+            touch local.dev.properties
+          fi
+          if [[ ! "$TMDB_API_KEY" =~ ^[[:xdigit:]]{32}$ ]]; then
+            echo '::error::Configure TMDB_API_KEY com a chave API v3 (32 caracteres hexadecimais).'
+            exit 1
+          fi
+          sed -i -E '/^[[:space:]]*TMDB_API_KEY[[:space:]]*[:=]/d' local.properties
+          printf '\nTMDB_API_KEY=%s\n' "$TMDB_API_KEY" >> local.properties
+          echo 'Chave TMDB configurada (valor oculto).'
+          chmod +x gradlew
+
+      - name: Configurar Gradle para limitar consumo de memoria
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.workers\.max|org\.gradle\.parallel|kotlin\.compiler\.execution\.strategy)=/d' gradle.properties
+          cat >> gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+          org.gradle.workers.max=1
+          org.gradle.parallel=false
+          kotlin.compiler.execution.strategy=in-process
+          EOF
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Compilar APK Full Debug experimental
+        shell: bash
+        run: |
+          set -euo pipefail
+          (
+            while true; do
+              echo "--- Recursos do runner: $(date -u) ---"
+              free -h
+              df -h "$GITHUB_WORKSPACE"
+              ps -eo pid,comm,rss --sort=-rss | head -n 8 || true
+              sleep 30
+            done
+          ) &
+          monitor_pid=$!
+          trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
+          ./gradlew :app:assembleFullDebug --no-daemon --max-workers=1 --no-parallel --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/nuvio-build.log"
+
+      - name: Verificar APKs ARM
+        run: |
+          set -eu
+          for abi in armeabi-v7a arm64-v8a; do
+            apk="app/build/outputs/apk/full/debug/app-full-${abi}-debug.apk"
+            test -s "$apk"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          done
+
+      - name: Disponibilizar APK Fire TV 32 bits
+        uses: actions/upload-artifact@v7
+        with:
+          name: Nuvio-Beta5-Dublagem-Enhanced01-32bits
+          path: app/build/outputs/apk/full/debug/app-full-armeabi-v7a-debug.apk
+          if-no-files-found: error
+
+      - name: Disponibilizar APK Fire TV 64 bits
+        uses: actions/upload-artifact@v7
+        with:
+          name: Nuvio-Beta5-Dublagem-Enhanced01-64bits
+          path: app/build/outputs/apk/full/debug/app-full-arm64-v8a-debug.apk
+          if-no-files-found: error
+
+      - name: Disponibilizar APK universal
+        uses: actions/upload-artifact@v7
+        with:
+          name: Nuvio-Beta5-Dublagem-Enhanced01-Universal
+          path: app/build/outputs/apk/full/debug/app-full-universal-debug.apk
+          if-no-files-found: error
+
+      - name: Disponibilizar log de compilacao
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Diagnostico-Enhanced01-Build
+          path: |
+            ${{ runner.temp }}/nuvio-build.log
+            ${{ runner.temp }}/merged-status.txt
+            ${{ runner.temp }}/actual-conflicts.txt
+          if-no-files-found: ignore
