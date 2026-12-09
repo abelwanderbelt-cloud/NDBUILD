@@ -1,4 +1,4 @@
-name: Nuvio Dublagem beta5 - Enhanced 0.5.1 - Adaptive Recovery
+name: Nuvio Dublagem beta5 - Enhanced 0.5.1.1 - Plugin Queue Hotfix
 on:
   workflow_dispatch:
     inputs:
@@ -900,16 +900,27 @@ jobs:
           from pathlib import Path
           p = Path('app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt')
           s = p.read_text()
-          old = ['enabledScraperList.mapIndexed { index, scraper ->', 'enabledList.forEachIndexed { index, scraper ->']
-          new = ['roundRobinByRepository(enabledScraperList) { it.repositoryId }.mapIndexed { index, scraper ->', 'roundRobinByRepository(enabledList) { it.repositoryId }.forEachIndexed { index, scraper ->']
-          if not all(s.count(x) == 1 for x in old):
-              print('::warning::E05: fila de plugins não alterada: estrutura da base diferente da revisada.')
-          else:
-              for x,y in zip(old,new): s=s.replace(x,y)
-              p.write_text(s)
-              p.with_name('RepositoryFairOrder.kt').write_text('''package com.nuvio.tv.core.plugin
-
-          /** Preserve order within each repository; rotate repositories before allocating the existing slots. */
+          old = [
+              'enabledScraperList.mapIndexed { index, scraper ->',
+              'scrapers.forEachIndexed { index, scraper ->',
+          ]
+          new = [
+              'roundRobinByRepository(enabledScraperList) { it.repositoryId }.mapIndexed { index, scraper ->',
+              'roundRobinByRepository(scrapers) { it.repositoryId }.forEachIndexed { index, scraper ->',
+          ]
+          # The beta.5 streaming route delegates to launchPluginScrapers.
+          # Keep its preferred-only branch, concurrency, timeouts and cancellation intact.
+          start = s.find('private fun CoroutineScope.launchPluginScrapers(')
+          end = s.find('private suspend fun executeScraperWithSingleFlight(', start)
+          counts = [s.count(x) for x in old]
+          helper = p.with_name('RepositoryFairOrder.kt')
+          if counts != [1, 1] or start < 0 or end <= start or old[1] not in s[start:end] or helper.exists():
+              raise SystemExit(f'E0511: estrutura inesperada; fila NAO modificada; ocorrencias={counts}, streaming={start >= 0 and end > start}, helper_exists={helper.exists()}')
+          for x,y in zip(old,new):
+              s = s.replace(x,y,1)
+          helper.write_text('''package com.nuvio.tv.core.plugin
+          
+          /** Rotate repositories, preserving the existing order within each repository. */
           internal fun <T, K> roundRobinByRepository(items: List<T>, key: (T) -> K): List<T> {
               val groups = items.groupBy(key).values.map { it.iterator() }
               return buildList(items.size) {
@@ -919,7 +930,8 @@ jobs:
               }
           }
           ''')
-              print('E05: ordem intercalada aplicada às duas rotas de pesquisa; limite original preservado.')
+          p.write_text(s)
+          print('E0511: fila intercalada aplicada a executeScrapers e launchPluginScrapers; limite original preservado.')
           PYFAIR05
           python3 - <<'PYVERSION05'
           from pathlib import Path
@@ -1015,7 +1027,7 @@ jobs:
           s = p.read_text()
           assert s.count('versionCode = 1091') == 1
           assert s.count('1.2.0-beta.5-dubbing.enhanced.5.preview') == 1
-          p.write_text(s.replace('versionCode = 1091', 'versionCode = 1092').replace('1.2.0-beta.5-dubbing.enhanced.5.preview', '1.2.0-beta.5-dubbing.enhanced.5.1'))
+          p.write_text(s.replace('versionCode = 1091', 'versionCode = 1093').replace('1.2.0-beta.5-dubbing.enhanced.5.preview', '1.2.0-beta.5-dubbing.enhanced.5.1.1'))
           PYVERSION051
           git diff --check
           git apply --reverse --check "$RUNNER_TEMP/enhanced-051.patch"
@@ -1103,21 +1115,21 @@ jobs:
       - name: Disponibilizar APK Fire TV 32 bits
         uses: actions/upload-artifact@v7
         with:
-          name: Nuvio-Beta5-Dublagem-Enhanced051-32bits
+          name: Nuvio-Beta5-Dublagem-Enhanced0511-32bits
           path: app/build/outputs/apk/full/debug/app-full-armeabi-v7a-debug.apk
           if-no-files-found: error
 
       - name: Disponibilizar APK Fire TV 64 bits
         uses: actions/upload-artifact@v7
         with:
-          name: Nuvio-Beta5-Dublagem-Enhanced051-64bits
+          name: Nuvio-Beta5-Dublagem-Enhanced0511-64bits
           path: app/build/outputs/apk/full/debug/app-full-arm64-v8a-debug.apk
           if-no-files-found: error
 
       - name: Disponibilizar APK universal
         uses: actions/upload-artifact@v7
         with:
-          name: Nuvio-Beta5-Dublagem-Enhanced051-Universal
+          name: Nuvio-Beta5-Dublagem-Enhanced0511-Universal
           path: app/build/outputs/apk/full/debug/app-full-universal-debug.apk
           if-no-files-found: error
 
@@ -1125,7 +1137,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Diagnostico-Enhanced051-Build
+          name: Diagnostico-Enhanced0511-Build
           path: |
             ${{ runner.temp }}/nuvio-build.log
             ${{ runner.temp }}/merged-status.txt
