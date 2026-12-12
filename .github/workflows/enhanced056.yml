@@ -1,4 +1,4 @@
-name: Nuvio Dublagem beta5 - Enhanced 0.5.6 - Block Sync
+name: Nuvio Dublagem beta5 - Enhanced 0.5.6.1 - Block Focus Hotfix
 on:
   workflow_dispatch:
     inputs:
@@ -1542,6 +1542,60 @@ jobs:
           git status --short > "$RUNNER_TEMP/merged-status.txt"
           echo 'E056: mapa de blocos opcional, sondagem local, confirmacao manual e aplicacao automatica na sessao.'
 
+      - name: Aplicar Enhanced 0.5.6.1 - Hotfix de foco
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/enhanced-0561.b64" <<'ENHANCED0561'
+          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
+          ENHANCED0561
+          base64 --decode "$RUNNER_TEMP/enhanced-0561.b64" | gzip -d > "$RUNNER_TEMP/enhanced-0561.patch"
+          echo 'b9c3910e1f4d44b441606cbc510fc2138128d282f02457c8462784e77d7e20d1  '"$RUNNER_TEMP/enhanced-0561.patch" | sha256sum -c -
+          git apply --check "$RUNNER_TEMP/enhanced-0561.patch"
+          git apply "$RUNNER_TEMP/enhanced-0561.patch"
+          python3 - <<'PYVERSION0561'
+          from pathlib import Path
+          p = Path('app/build.gradle.kts')
+          s = p.read_text()
+          assert s.count('versionCode = 1098') == 1
+          assert s.count('1.2.0-beta.5-dubbing.enhanced.5.6') == 1
+          p.write_text(s.replace('versionCode = 1098', 'versionCode = 1099').replace('1.2.0-beta.5-dubbing.enhanced.5.6', '1.2.0-beta.5-dubbing.enhanced.5.6.1'))
+          PYVERSION0561
+          git diff --check
+          git apply --reverse --check "$RUNNER_TEMP/enhanced-0561.patch"
+          git status --short > "$RUNNER_TEMP/merged-status.txt"
+          echo 'E0561: foco dedicado aos blocos e abas persistentes; algoritmos preservados.'
+
       - name: Configurar Java 17
         uses: actions/setup-java@v5
         with:
@@ -1624,21 +1678,21 @@ jobs:
       - name: Disponibilizar APK Fire TV 32 bits
         uses: actions/upload-artifact@v7
         with:
-          name: Nuvio-Beta5-Dublagem-Enhanced056-32bits
+          name: Nuvio-Beta5-Dublagem-Enhanced0561-32bits
           path: app/build/outputs/apk/full/debug/app-full-armeabi-v7a-debug.apk
           if-no-files-found: error
 
       - name: Disponibilizar APK Fire TV 64 bits
         uses: actions/upload-artifact@v7
         with:
-          name: Nuvio-Beta5-Dublagem-Enhanced056-64bits
+          name: Nuvio-Beta5-Dublagem-Enhanced0561-64bits
           path: app/build/outputs/apk/full/debug/app-full-arm64-v8a-debug.apk
           if-no-files-found: error
 
       - name: Disponibilizar APK universal
         uses: actions/upload-artifact@v7
         with:
-          name: Nuvio-Beta5-Dublagem-Enhanced056-Universal
+          name: Nuvio-Beta5-Dublagem-Enhanced0561-Universal
           path: app/build/outputs/apk/full/debug/app-full-universal-debug.apk
           if-no-files-found: error
 
@@ -1646,7 +1700,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Diagnostico-Enhanced056-Build
+          name: Diagnostico-Enhanced0561-Build
           path: |
             ${{ runner.temp }}/nuvio-build.log
             ${{ runner.temp }}/merged-status.txt
