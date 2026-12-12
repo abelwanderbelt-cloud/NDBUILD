@@ -1,4 +1,4 @@
-name: Nuvio Dublagem beta5 - Enhanced 0.6 - Acoustic Fingerprint
+name: Nuvio Dublagem beta5 - Enhanced 0.6 - Acoustic Fingerprint (Build Fix)
 on:
   workflow_dispatch:
     inputs:
@@ -1789,17 +1789,35 @@ jobs:
           echo 'Chave TMDB configurada (valor oculto).'
           chmod +x gradlew
 
-      - name: Configurar Gradle para limitar consumo de memoria
+      - name: Configurar Gradle para empacotamento com mais memoria
         shell: bash
         run: |
           set -euo pipefail
+          # Keep one Gradle worker; size the JVM to the actual runner memory.
+          mem_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+          if [[ -r /sys/fs/cgroup/memory.max ]]; then
+            cgroup_bytes=$(cat /sys/fs/cgroup/memory.max)
+            if [[ "$cgroup_bytes" =~ ^[0-9]+$ ]] && (( cgroup_bytes / 1024 < mem_kib )); then
+              mem_kib=$((cgroup_bytes / 1024))
+            fi
+          fi
+          if (( mem_kib >= 13 * 1024 * 1024 )); then
+            heap=8g
+          elif (( mem_kib >= 10 * 1024 * 1024 )); then
+            heap=6g
+          else
+            echo '::error::Este build precisa de um runner com pelo menos 10 GiB de RAM (recomendado: 16 GiB). O empacotamento anterior esgotou 4 GiB de heap.'
+            free -h
+            exit 1
+          fi
           sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.workers\.max|org\.gradle\.parallel|kotlin\.compiler\.execution\.strategy)=/d' gradle.properties
-          cat >> gradle.properties <<'EOF'
-          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+          cat >> gradle.properties <<EOF
+          org.gradle.jvmargs=-Xmx${heap} -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Djava.util.concurrent.ForkJoinPool.common.parallelism=2
           org.gradle.workers.max=1
           org.gradle.parallel=false
           kotlin.compiler.execution.strategy=in-process
           EOF
+          echo "Heap Gradle: $heap; RAM efetiva: $((mem_kib / 1024)) MiB"
           free -h
           df -h "$GITHUB_WORKSPACE"
 
@@ -1815,7 +1833,7 @@ jobs:
               ps -eo pid,comm,rss --sort=-rss | head -n 8 || true
               sleep 30
             done
-          ) &
+          ) > >(tee "$RUNNER_TEMP/nuvio-resources.log") 2>&1 &
           monitor_pid=$!
           trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
           ./gradlew :app:assembleFullDebug --no-daemon --max-workers=1 --no-parallel --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/nuvio-build.log"
@@ -1857,6 +1875,7 @@ jobs:
           name: Diagnostico-Enhanced060-Build
           path: |
             ${{ runner.temp }}/nuvio-build.log
+            ${{ runner.temp }}/nuvio-resources.log
             ${{ runner.temp }}/merged-status.txt
             ${{ runner.temp }}/actual-conflicts.txt
           if-no-files-found: ignore
